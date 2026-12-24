@@ -6,24 +6,12 @@
 #include <ESP8266WiFi.h>
 #include <BlynkSimpleEsp8266.h>
 
-// If secrets.h is not provided, fall back to these (for local testing only)
-#ifndef WIFI_SSID
-char ssid[] = "RUBIX";
-#else
+#if !defined(WIFI_SSID) || !defined(WIFI_PASS) || !defined(BLYNK_AUTH_TOKEN)
+#error Configure Wi-Fi and Blynk in secrets.h
+#endif
 char ssid[] = WIFI_SSID;
-#endif
-
-#ifndef WIFI_PASS
-char pass[] = "12345678";
-#else
 char pass[] = WIFI_PASS;
-#endif
-
-#ifndef BLYNK_AUTH_TOKEN
-char blynk_token[] = "Zaq0dkSF5TSxdJTFoizjkllaDV3Z3S5V";
-#else
 char blynk_token[] = BLYNK_AUTH_TOKEN;
-#endif
 
 BlynkTimer timer;
 

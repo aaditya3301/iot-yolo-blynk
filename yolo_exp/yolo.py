@@ -6,6 +6,7 @@ from datetime import datetime
 import serial
 import time
 import smtplib
+import ssl
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from email.mime.base import MIMEBase
@@ -21,15 +22,17 @@ import os
 load_dotenv()
 
 # Blynk configuration
-BLYNK_TOKEN = os.getenv('BLYNK_TOKEN', "Zaq0dkSF5TSxdJTFoizjkllaDV3Z3S5V")
+BLYNK_TOKEN = os.getenv('BLYNK_TOKEN', '')
+ENABLE_BLYNK = os.getenv('ENABLE_BLYNK', '').lower() == 'true'
 BLYNK_API_URL = os.getenv('BLYNK_API_URL', "http://blynk.cloud/external/api")
 
 # Email (SMTP) configuration
 SMTP_SERVER = os.getenv('SMTP_SERVER', 'smtp.gmail.com')
 SMTP_PORT = int(os.getenv('SMTP_PORT', 587))
-EMAIL_ADDRESS = os.getenv('EMAIL_ADDRESS', 'onlystudyaadi987@gmail.com')
-EMAIL_PASSWORD = os.getenv('EMAIL_PASSWORD', 'eeyyndmexryincyy')
-OWNER_EMAIL = os.getenv('OWNER_EMAIL', 'aadityasinghal77@gmail.com')
+EMAIL_ADDRESS = os.getenv('EMAIL_ADDRESS', '')
+EMAIL_PASSWORD = os.getenv('EMAIL_PASSWORD', '')
+OWNER_EMAIL = os.getenv('OWNER_EMAIL', '')
+ENABLE_EMAIL_ALERTS = os.getenv('ENABLE_EMAIL_ALERTS', '').lower() == 'true'
 
 # Serial / ESP configuration
 SERIAL_PORT = os.getenv('SERIAL_PORT', 'COM4')
@@ -68,20 +71,24 @@ def send_to_esp(data):
         print(f"Error writing to serial port: {e}")
 
 def send_data_to_blynk(status, timestamp, log_entry):
+    send_to_esp(f"STATUS:{status}")
+    send_to_esp(f"TIME:{timestamp}")
+    send_to_esp(f"LOG:{log_entry}")
+    if not ENABLE_BLYNK or not BLYNK_TOKEN:
+        return
     try:
         requests.get(f"{BLYNK_API_URL}/update?token={BLYNK_TOKEN}&V1={status}")
         requests.get(f"{BLYNK_API_URL}/update?token={BLYNK_TOKEN}&V2={timestamp}")
         requests.get(f"{BLYNK_API_URL}/update?token={BLYNK_TOKEN}&V0={log_entry}")
-        send_to_esp(f"STATUS:{status}")
-        send_to_esp(f"TIME:{timestamp}")
-        send_to_esp(f"LOG:{log_entry}")
     except requests.exceptions.RequestException as e:
-        print(f"Error sending data to Blynk: {e}")
+        print("Blynk update failed")
 
 def send_email_with_attachment(subject, message, attachment_path):
+    if not ENABLE_EMAIL_ALERTS or not all((EMAIL_ADDRESS, EMAIL_PASSWORD, OWNER_EMAIL)):
+        return
     try:
         server = smtplib.SMTP(SMTP_SERVER, SMTP_PORT)
-        server.starttls()
+        server.starttls(context=ssl.create_default_context())
         server.login(EMAIL_ADDRESS, EMAIL_PASSWORD)
 
         msg = MIMEMultipart()
@@ -105,7 +112,7 @@ def send_email_with_attachment(subject, message, attachment_path):
         print("Email with attachment sent successfully!")
         server.quit()
     except Exception as e:
-        print(f"Failed to send email: {e}")
+        print("Email alert failed")
 
 def generate_heatmap(frame):
     gray_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
